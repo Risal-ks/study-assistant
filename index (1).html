@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Study Assistant — Subjects, Notes, Flashcards &amp; Quiz</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .flip-card-inner {
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.flipped { transform: rotateY(180deg); }
+    .flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .flip-back { transform: rotateY(180deg); }
+    .prose-mini h1, .prose-mini h2, .prose-mini h3 { font-weight: 700; margin-top: 0.75rem; margin-bottom: 0.35rem; }
+    .prose-mini h3 { font-size: 1rem; }
+    .prose-mini ul { list-style: disc; padding-left: 1.25rem; margin: 0.35rem 0; }
+    .prose-mini ol { list-style: decimal; padding-left: 1.25rem; margin: 0.35rem 0; }
+    .prose-mini p { margin: 0.35rem 0; line-height: 1.55; }
+    .prose-mini code { background: rgba(99, 102, 241, 0.12); padding: 0.1rem 0.3rem; border-radius: 0.25rem; font-size: 0.875em; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors overflow-x-hidden">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 h-14 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base font-bold leading-tight truncate">AI Study Assistant</h1>
+          <p id="ai-status-pill" class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">Gemini API: Not configured</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-theme" type="button" title="Toggle Light / Dark Theme" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="moon" class="w-5 h-5"></i>
+        </button>
+        <button id="btn-settings" type="button" title="Settings &amp; Gemini API Key" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-sm font-medium transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Shell: Sidebar (md+) + Main Content + Bottom Nav (mobile) -->
+    <div class="flex flex-1 min-h-0">
+      <!-- Desktop Sidebar Navigation -->
+      <aside class="hidden md:flex flex-col w-56 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-3 gap-1">
+        <button data-nav="subjects" type="button" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left">
+          <i data-lucide="book-open" class="w-5 h-5"></i><span>Subjects</span>
+        </button>
+        <button data-nav="notes" type="button" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left">
+          <i data-lucide="file-text" class="w-5 h-5"></i><span>Notes</span>
+        </button>
+        <button data-nav="flashcards" type="button" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left">
+          <i data-lucide="layers" class="w-5 h-5"></i><span>Flashcards</span>
+        </button>
+        <button data-nav="quiz" type="button" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left">
+          <i data-lucide="help-circle" class="w-5 h-5"></i><span>Quiz</span>
+        </button>
+
+        <div class="mt-auto pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
+          <button id="btn-export-backup" type="button" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="download" class="w-4 h-4"></i><span>Export Backup (.json)</span>
+          </button>
+          <label class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i><span>Import Backup</span>
+            <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </aside>
+
+      <!-- Active View Container -->
+      <main id="main-content" class="flex-1 min-w-0 p-4 sm:p-6 pb-24 md:pb-8 max-w-6xl w-full mx-auto"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 h-16">
+      <button data-nav="subjects" type="button" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium">
+        <i data-lucide="book-open" class="w-5 h-5"></i><span>Subjects</span>
+      </button>
+      <button data-nav="notes" type="button" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium">
+        <i data-lucide="file-text" class="w-5 h-5"></i><span>Notes</span>
+      </button>
+      <button data-nav="flashcards" type="button" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium">
+        <i data-lucide="layers" class="w-5 h-5"></i><span>Flashcards</span>
+      </button>
+      <button data-nav="quiz" type="button" class="nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium">
+        <i data-lucide="help-circle" class="w-5 h-5"></i><span>Quiz</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal Backdrop & Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4">
+    <div id="modal-box" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-root" class="fixed bottom-20 md:bottom-6 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'ai_study_assistant_web_v1';
+      const SETTINGS_KEY = 'ai_study_assistant_settings_v1';
+      const SUBJECT_COLORS = [
+        '#4F46E5', '#0D9488', '#D97706', '#E11D48',
+        '#7C3AED', '#2563EB', '#059669', '#EA580C'
+      ];
+
+      // ---------------------------------------------------------------
+      // State & Local Persistence (sandbox-safe try/catch)
+      // ---------------------------------------------------------------
+      function uid() {
+        return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function defaultData() {
+        const s1 = 'sub_physics';
+        const s2 = 'sub_python';
+        const c1 = 'ch_kinematics';
+        const c2 = 'ch_loops';
+        return {
+          subjects: [
+            { id: s1, name: 'Physics', color: '#4F46E5', createdAt: new Date().toISOString() },
+            { id: s2, name: 'Python Programming', color: '#0D9488', createdAt: new Date().toISOString() },
+          ],
+          chapters: [
+            { id: c1, subjectId: s1, name: 'Chapter 1: Kinematics', createdAt: new Date().toISOString() },
+            { id: c2, subjectId: s2, name: 'Chapter 1: Functions & Loops', createdAt: new Date().toISOString() },
+          ],
+          notes: [
+            {
+              id: 'note_kinematics_1',
+              chapterId: c1,
+              title: 'Equations of Uniformly Accelerated Motion',
+              content: '### Key Equations\n- **v = u + at** (velocity-time relation)\n- **s = ut + 1/2 at²** (displacement-time relation)\n- **v² = u² + 2as** (velocity-displacement relation)\n\nWhere *u* is initial velocity, *v* is final velocity, *a* is constant acceleration, *t* is time, and *s* is displacement.',
+              attachments: [],
+              updatedAt: new Date().toISOString(),
+            },
+            {
+              id: 'note_python_1',
+              chapterId: c2,
+              title: 'Lists vs Tuples & Loop Patterns',
+              content: '### Core Concepts\n- **Lists** (`[]`) are mutable — you can append, sort, or modify elements.\n- **Tuples** (`()`) are immutable — fixed once created, faster for constant data.\n- Use `for` loops when iterating over sequences and `while` loops when repeating until a condition changes.',
+              attachments: [],
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          flashcards: [
+            { id: 'fc_1', chapterId: c1, front: 'What does v = u + at calculate?', back: 'Final velocity (v) given initial velocity (u), constant acceleration (a), and time (t).', status: 'new' },
+            { id: 'fc_2', chapterId: c1, front: 'Which kinematics equation does not require time (t)?', back: 'v² = u² + 2as', status: 'new' },
+            { id: 'fc_3', chapterId: c2, front: 'What is the main difference between a Python list and a tuple?', back: 'Lists are mutable (can be changed after creation), while tuples are immutable (cannot be modified).', status: 'new' },
+          ],
+          quizAttempts: [],
+        };
+      }
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.subjects)) return parsed;
+          }
+        } catch (_) {}
+        return defaultData();
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        } catch (err) {
+          showToast('Storage almost full — export a backup or remove large attachments.', true);
+        }
+      }
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(SETTINGS_KEY);
+          if (raw) return Object.assign({ apiKey: '', model: 'gemini-2.5-flash', theme: 'light' }, JSON.parse(raw));
+        } catch (_) {}
+        return { apiKey: '', model: 'gemini-2.5-flash', theme: 'light' };
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        } catch (_) {}
+        updateHeaderStatus();
+      }
+
+      let db = loadData();
+      let settings = loadSettings();
+
+      const ui = {
+        tab: 'subjects',           // 'subjects' | 'notes' | 'flashcards' | 'quiz'
+        selectedSubjectId: null,   // inside Subjects tab
+        selectedChapterId: null,   // Chapter Hub
+        chapterHubTab: 'notes',    // 'notes' | 'flashcards' | 'quiz' | 'tutor'
+        notesFilterSubject: 'all',
+        notesFilterChapter: 'all',
+        notesSearch: '',
+        flashcardsFilterSubject: 'all',
+        quizMode: 'setup',         // 'setup' | 'taking' | 'results' | 'history'
+        quizConfig: { scope: 'all', subjectId: '', chapterIds: [], qtype: 'mcq', count: 5, difficulty: 'Medium' },
+        quizQuestions: [],
+        quizAnswers: {},
+        quizResults: [],
+        quizScopeLabel: '',
+        quizNotesContext: '',
+        quizScore: 0,
+        quizMaxScore: 0,
+        quizBusy: false,
+        tutorChats: {},            // chapterId -> [{role, text}]
+        tutorBusy: false,
+      };
+
+      // ---------------------------------------------------------------
+      // Helpers: HTML escaping, basic Markdown, Toasts, Modals
+      // ---------------------------------------------------------------
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function renderMarkdown(md) {
+        const lines = esc(md || '').split('\n');
+        let html = '';
+        let inUl = false;
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          const formatted = line
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g, '<em>$1</em>')
+            .replace(/`([^`]+)`/g, '<code>$1</code>');
+          if (/^[-*]\s+/.test(line)) {
+            if (!inUl) { html += '<ul>'; inUl = true; }
+            html += '<li>' + formatted.replace(/^[-*]\s+/, '') + '</li>';
+          } else {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            if (line.startsWith('### ')) html += '<h3>' + formatted.slice(4) + '</h3>';
+            else if (line.startsWith('## ')) html += '<h2>' + formatted.slice(3) + '</h2>';
+            else if (line.startsWith('# ')) html += '<h1>' + formatted.slice(2) + '</h1>';
+            else if (line === '---') html += '<hr class="my-2 border-slate-200 dark:border-slate-700"/>';
+            else if (line) html += '<p>' + formatted + '</p>';
+          }
+        }
+        if (inUl) html += '</ul>';
+        return '<div class="prose-mini text-sm">' + (html || '<p class="text-slate-400 italic">No text content yet.</p>') + '</div>';
+      }
+
+      function showToast(msg, isError = false) {
+        const root = document.getElementById('toast-root');
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white flex items-center gap-2 transition-all ${
+          isError ? 'bg-rose-600' : 'bg-emerald-600'
+        }`;
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 250);
+        }, 3200);
+      }
+
+      function openModal(html, onBind) {
+        const root = document.getElementById('modal-root');
+        const box = document.getElementById('modal-box');
+        box.innerHTML = html;
+        root.classList.remove('hidden');
+        root.classList.add('flex');
+        refreshIcons();
+        if (onBind) onBind(box);
+      }
+
+      function closeModal() {
+        const root = document.getElementById('modal-root');
+        root.classList.add('hidden');
+        root.classList.remove('flex');
+      }
+
+      document.getElementById('modal-root').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-root') closeModal();
+      });
+
+      function confirmDeleteModal(title, message, onConfirm) {
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="text-lg font-bold">${esc(title)}</h3>
+          </div>
+          <div class="p-5 text-sm text-slate-600 dark:text-slate-300">${esc(message)}</div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="confirm-del-btn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Delete</button>
+          </div>
+        `, (box) => {
+          box.querySelector('[data-close]').addEventListener('click', closeModal);
+          box.querySelector('#confirm-del-btn').addEventListener('click', () => {
+            closeModal();
+            onConfirm();
+          });
+        });
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function applyTheme() {
+        document.documentElement.classList.toggle('dark', settings.theme === 'dark');
+        const btn = document.getElementById('btn-theme');
+        btn.innerHTML = settings.theme === 'dark'
+          ? '<i data-lucide="sun" class="w-5 h-5"></i>'
+          : '<i data-lucide="moon" class="w-5 h-5"></i>';
+        refreshIcons();
+      }
+
+      function updateHeaderStatus() {
+        const pill = document.getElementById('ai-status-pill');
+        if (settings.apiKey) {
+          pill.textContent = `Gemini Ready (${settings.model})`;
+          pill.className = 'text-[11px] text-emerald-600 dark:text-emerald-400 font-medium leading-tight truncate';
+        } else {
+          pill.textContent = 'Click Settings to add Gemini API key';
+          pill.className = 'text-[11px] text-amber-600 dark:text-amber-400 font-medium leading-tight truncate';
+        }
+      }
+
+      // ---------------------------------------------------------------
+      // Data Query Helpers
+      // ---------------------------------------------------------------
+      const getSubject = (id) => db.subjects.find((s) => s.id === id);
+      const getChapter = (id) => db.chapters.find((c) => c.id === id);
+      const getChaptersForSubject = (sid) => db.chapters.filter((c) => c.subjectId === sid);
+
+      function getStudyMaterials({ subjectId = null, chapterIds = null } = {}) {
+        let targetChapterIds = null;
+        if (chapterIds && chapterIds.length) {
+          targetChapterIds = new Set(chapterIds);
+        } else if (subjectId) {
+          targetChapterIds = new Set(getChaptersForSubject(subjectId).map((c) => c.id));
+        }
+        const matchedNotes = db.notes.filter((n) => !targetChapterIds || targetChapterIds.has(n.chapterId));
+        const textBlocks = [];
+        const attachments = [];
+        for (const n of matchedNotes) {
+          const ch = getChapter(n.chapterId);
+          const sub = ch ? getSubject(ch.subjectId) : null;
+          const prefix = `[${sub ? sub.name : 'Subject'} > ${ch ? ch.name : 'Chapter'}] ${n.title}`;
+          textBlocks.push(`### ${prefix}\n${n.content || ''}`);
+          for (const att of (n.attachments || [])) attachments.push(att);
+        }
+        return { notesText: textBlocks.join('\n\n'), attachments, noteCount: matchedNotes.length };
+      }
+
+      // ---------------------------------------------------------------
+      // Gemini REST API Service (Multimodal Text + Photos + PDFs)
+      // ---------------------------------------------------------------
+      async function callGemini(prompt, attachments = [], expectJson = false) {
+        if (!settings.apiKey) {
+          throw new Error('Gemini API key is not set. Click the Settings button in the top-right corner to add your key.');
+        }
+        const parts = [{ text: prompt }];
+        for (const att of (attachments || []).slice(0, 6)) {
+          if (att.base64 && att.mimeType) {
+            parts.push({ inlineData: { mimeType: att.mimeType, data: att.base64 } });
+          }
+        }
+        const body = { contents: [{ role: 'user', parts }] };
+        if (expectJson) {
+          body.generationConfig = { responseMimeType: 'application/json' };
+        }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(settings.apiKey)}`;
+        let resp;
+        try {
+          resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        } catch (_) {
+          throw new Error('Network error contacting Gemini API. Check your internet connection.');
+        }
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const apiMsg = data?.error?.message || `HTTP ${resp.status}`;
+          if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+            throw new Error(`API key or request error: ${apiMsg}`);
+          }
+          if (resp.status === 429) {
+            throw new Error('Rate limit reached on Gemini API. Wait a few seconds and try again.');
+          }
+          throw new Error(`Gemini error: ${apiMsg}`);
+        }
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+        if (!text) throw new Error('Gemini returned an empty response. Try again.');
+        if (expectJson) {
+          const cleaned = text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          return JSON.parse(cleaned);
+        }
+        return text;
+      }
+
+      // ---------------------------------------------------------------
+      // File Reader Helper (Photos & PDFs -> Base64)
+      // ---------------------------------------------------------------
+      function readUploadedFiles(fileList) {
+        const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+        const promises = [];
+        for (const file of Array.from(fileList || [])) {
+          const isImg = file.type.startsWith('image/');
+          const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+          if (!isImg && !isPdf && !allowed.includes(file.type)) {
+            showToast(`Skipped unsupported file: ${file.name}`, true);
+            continue;
+          }
+          if (file.size > 4.5 * 1024 * 1024) {
+            showToast(`${file.name} is over 4.5 MB — use a smaller photo or PDF for browser storage.`, true);
+            continue;
+          }
+          promises.push(new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = String(reader.result || '');
+              const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+              resolve({
+                id: uid(),
+                name: file.name,
+                type: isPdf ? 'pdf' : 'image',
+                mimeType: file.type || (isPdf ? 'application/pdf' : 'image/jpeg'),
+                base64,
+                dataUrl: isImg ? dataUrl : '',
+              });
+            };
+            reader.readAsDataURL(file);
+          }));
+        }
+        return Promise.all(promises);
+      }
+
+      // ---------------------------------------------------------------
+      // Settings Modal
+      // ---------------------------------------------------------------
+      function openSettingsModal() {
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="settings" class="w-5 h-5 text-indigo-600"></i>
+              <h3 class="text-lg font-bold">App Settings</h3>
+            </div>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <div class="p-5 space-y-4 overflow-y-auto">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Get a free Gemini API key from <strong>aistudio.google.com/api-keys</strong>. Your key stays in your browser on this device.
+            </p>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Gemini API Key</label>
+              <div class="flex gap-2">
+                <input id="set-api-key" type="password" value="${esc(settings.apiKey)}" placeholder="Paste your Gemini API key" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button id="toggle-key-vis" type="button" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Show</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Gemini Model</label>
+              <select id="set-model" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                <option value="gemini-2.5-flash" ${settings.model === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash (Fast &amp; Multimodal)</option>
+                <option value="gemini-2.5-pro" ${settings.model === 'gemini-2.5-pro' ? 'selected' : ''}>gemini-2.5-pro (Deeper Reasoning)</option>
+                <option value="gemini-2.0-flash" ${settings.model === 'gemini-2.0-flash' ? 'selected' : ''}>gemini-2.0-flash (Lightweight)</option>
+              </select>
+            </div>
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="save-settings-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Settings</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          const keyInput = box.querySelector('#set-api-key');
+          const toggleBtn = box.querySelector('#toggle-key-vis');
+          toggleBtn.addEventListener('click', () => {
+            const isPwd = keyInput.type === 'password';
+            keyInput.type = isPwd ? 'text' : 'password';
+            toggleBtn.textContent = isPwd ? 'Hide' : 'Show';
+          });
+          box.querySelector('#save-settings-btn').addEventListener('click', () => {
+            settings.apiKey = keyInput.value.trim();
+            settings.model = box.querySelector('#set-model').value;
+            saveSettings();
+            closeModal();
+            showToast('Settings saved!');
+          });
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // VIEW 1: SUBJECTS & CHAPTERS
+      // ---------------------------------------------------------------
+      function openSubjectModal(existing = null) {
+        let pickedColor = existing ? existing.color : SUBJECT_COLORS[0];
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-lg font-bold">${existing ? 'Edit Subject' : 'Add Subject'}</h3>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Subject Name</label>
+              <input id="subj-name" type="text" value="${esc(existing ? existing.name : '')}" placeholder="e.g., Engineering Mechanics, Calculus" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Accent Color</label>
+              <div id="color-swatches" class="flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="save-subj-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          const sw = box.querySelector('#color-swatches');
+          function drawSwatches() {
+            sw.innerHTML = SUBJECT_COLORS.map((c) => `
+              <button type="button" data-color="${c}" class="w-8 h-8 rounded-full flex items-center justify-center transition ${
+                pickedColor === c ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-110' : ''
+              }" style="background:${c}">
+                ${pickedColor === c ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+              </button>
+            `).join('');
+            refreshIcons();
+            sw.querySelectorAll('[data-color]').forEach((btn) => {
+              btn.addEventListener('click', () => { pickedColor = btn.dataset.color; drawSwatches(); });
+            });
+          }
+          drawSwatches();
+          box.querySelector('#save-subj-btn').addEventListener('click', () => {
+            const name = box.querySelector('#subj-name').value.trim();
+            if (!name) return showToast('Enter a subject name.', true);
+            if (existing) {
+              existing.name = name;
+              existing.color = pickedColor;
+              showToast(`Updated '${name}'.`);
+            } else {
+              db.subjects.push({ id: uid(), name, color: pickedColor, createdAt: new Date().toISOString() });
+              showToast(`Added subject '${name}'.`);
+            }
+            saveData();
+            closeModal();
+            render();
+          });
+        });
+      }
+
+      function openChapterModal(subjectId, existing = null) {
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-lg font-bold">${existing ? 'Rename Chapter' : 'Add Chapter'}</h3>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-5">
+            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Chapter Name</label>
+            <input id="ch-name" type="text" value="${esc(existing ? existing.name : '')}" placeholder="e.g., Chapter 2: Laws of Motion" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="save-ch-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          box.querySelector('#save-ch-btn').addEventListener('click', () => {
+            const name = box.querySelector('#ch-name').value.trim();
+            if (!name) return showToast('Enter a chapter name.', true);
+            if (existing) {
+              existing.name = name;
+              showToast('Chapter renamed.');
+            } else {
+              db.chapters.push({ id: uid(), subjectId, name, createdAt: new Date().toISOString() });
+              showToast(`Added chapter '${name}'.`);
+            }
+            saveData();
+            closeModal();
+            render();
+          });
+        });
+      }
+
+      function deleteSubject(subjectId) {
+        const chIds = new Set(getChaptersForSubject(subjectId).map((c) => c.id));
+        db.subjects = db.subjects.filter((s) => s.id !== subjectId);
+        db.chapters = db.chapters.filter((c) => c.subjectId !== subjectId);
+        db.notes = db.notes.filter((n) => !chIds.has(n.chapterId));
+        db.flashcards = db.flashcards.filter((f) => !chIds.has(f.chapterId));
+        if (ui.selectedSubjectId === subjectId) ui.selectedSubjectId = null;
+        if (chIds.has(ui.selectedChapterId)) ui.selectedChapterId = null;
+        saveData();
+        render();
+      }
+
+      function deleteChapter(chapterId) {
+        db.chapters = db.chapters.filter((c) => c.id !== chapterId);
+        db.notes = db.notes.filter((n) => n.chapterId !== chapterId);
+        db.flashcards = db.flashcards.filter((f) => f.chapterId !== chapterId);
+        if (ui.selectedChapterId === chapterId) ui.selectedChapterId = null;
+        saveData();
+        render();
+      }
+
+      function renderSubjectsTab(container) {
+        if (ui.selectedChapterId) {
+          return renderChapterHub(container, ui.selectedChapterId);
+        }
+        if (ui.selectedSubjectId) {
+          const sub = getSubject(ui.selectedSubjectId);
+          if (sub) return renderSubjectChapters(container, sub);
+          ui.selectedSubjectId = null;
+        }
+
+        const cardsHtml = db.subjects.length
+          ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${db.subjects.map((s) => {
+                const chs = getChaptersForSubject(s.id);
+                const chIds = new Set(chs.map((c) => c.id));
+                const nCount = db.notes.filter((n) => chIds.has(n.chapterId)).length;
+                const fCount = db.flashcards.filter((f) => chIds.has(f.chapterId)).length;
+                return `
+                  <div data-open-subj="${s.id}" class="group cursor-pointer bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs hover:shadow-md transition relative overflow-hidden" style="border-left: 6px solid ${esc(s.color)}">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="text-lg font-bold group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">${esc(s.name)}</h3>
+                      <div class="flex items-center gap-1">
+                        <button type="button" data-edit-subj="${s.id}" title="Edit Subject" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button type="button" data-del-subj="${s.id}" title="Delete Subject" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      </div>
+                    </div>
+                    <div class="mt-4 flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-300">
+                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">${chs.length} Chapters</span>
+                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">${nCount} Notes</span>
+                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">${fCount} Flashcards</span>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>`
+          : `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <i data-lucide="book-open" class="w-10 h-10 mx-auto text-slate-400 mb-3"></i>
+              <h3 class="font-semibold text-base">No subjects yet</h3>
+              <p class="text-sm text-slate-500 mt-1">Add your first subject to organize chapters, notes, flashcards, and AI quizzes.</p>
+              <button type="button" id="empty-add-subj" class="mt-4 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Add Subject</button>
+            </div>`;
+
+        container.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h2 class="text-2xl font-bold">Subjects</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Pick a subject to open its chapters, notes, flashcards, and quizzes.</p>
+            </div>
+            <button id="btn-add-subj" type="button" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition">
+              <i data-lucide="plus" class="w-4 h-4"></i><span>Add Subject</span>
+            </button>
+          </div>
+          ${cardsHtml}
+        `;
+
+        container.querySelector('#btn-add-subj').addEventListener('click', () => openSubjectModal());
+        const emptyBtn = container.querySelector('#empty-add-subj');
+        if (emptyBtn) emptyBtn.addEventListener('click', () => openSubjectModal());
+        container.querySelectorAll('[data-open-subj]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            ui.selectedSubjectId = card.dataset.openSubj;
+            render();
+          });
+        });
+        container.querySelectorAll('[data-edit-subj]').forEach((btn) => {
+          btn.addEventListener('click', () => openSubjectModal(getSubject(btn.dataset.editSubj)));
+        });
+        container.querySelectorAll('[data-del-subj]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const s = getSubject(btn.dataset.delSubj);
+            confirmDeleteModal('Delete Subject?', `Delete '${s.name}' and all its chapters, notes, and flashcards?`, () => {
+              deleteSubject(s.id);
+              showToast(`Deleted '${s.name}'.`);
+            });
+          });
+        });
+      }
+
+      function renderSubjectChapters(container, subject) {
+        const chs = getChaptersForSubject(subject.id);
+        const listHtml = chs.length
+          ? `<div class="space-y-2.5">
+              ${chs.map((c, idx) => {
+                const nCount = db.notes.filter((n) => n.chapterId === c.id).length;
+                const fCards = db.flashcards.filter((f) => f.chapterId === c.id);
+                const mastered = fCards.filter((f) => f.status === 'mastered').length;
+                return `
+                  <div data-open-ch="${c.id}" class="cursor-pointer bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3 hover:border-indigo-400 dark:hover:border-indigo-500 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-9 h-9 rounded-full text-white font-bold text-sm flex items-center justify-center shrink-0" style="background:${esc(subject.color)}">${idx + 1}</div>
+                      <div class="min-w-0">
+                        <h4 class="font-semibold text-sm sm:text-base truncate">${esc(c.name)}</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${nCount} Notes • ${fCards.length} Flashcards (${mastered} mastered)</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-edit-ch="${c.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                      <button type="button" data-del-ch="${c.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>`
+          : `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <i data-lucide="bookmark-plus" class="w-10 h-10 mx-auto text-slate-400 mb-3"></i>
+              <h3 class="font-semibold">No chapters in ${esc(subject.name)} yet</h3>
+              <p class="text-sm text-slate-500 mt-1">Add chapters to organize notes, flashcards, quizzes, and AI Tutor chats.</p>
+            </div>`;
+
+        container.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button id="btn-back-subjects" type="button" class="p-2 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+              <span class="w-3 h-7 rounded-full shrink-0" style="background:${esc(subject.color)}"></span>
+              <h2 class="text-2xl font-bold truncate">${esc(subject.name)}</h2>
+            </div>
+            <button id="btn-add-ch" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+              <i data-lucide="plus" class="w-4 h-4"></i><span>Add Chapter</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2 mb-5">
+            <button id="jump-notes" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"><i data-lucide="file-text" class="w-4 h-4"></i>Subject Notes</button>
+            <button id="jump-flashcards" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"><i data-lucide="layers" class="w-4 h-4"></i>Subject Flashcards</button>
+            <button id="jump-quiz" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"><i data-lucide="help-circle" class="w-4 h-4"></i>Take Subject Quiz</button>
+          </div>
+          ${listHtml}
+        `;
+
+        container.querySelector('#btn-back-subjects').addEventListener('click', () => { ui.selectedSubjectId = null; render(); });
+        container.querySelector('#btn-add-ch').addEventListener('click', () => openChapterModal(subject.id));
+        container.querySelector('#jump-notes').addEventListener('click', () => {
+          ui.notesFilterSubject = subject.id;
+          ui.notesFilterChapter = 'all';
+          ui.tab = 'notes';
+          render();
+        });
+        container.querySelector('#jump-flashcards').addEventListener('click', () => {
+          ui.flashcardsFilterSubject = subject.id;
+          ui.tab = 'flashcards';
+          render();
+        });
+        container.querySelector('#jump-quiz').addEventListener('click', () => {
+          ui.quizConfig.scope = 'subject';
+          ui.quizConfig.subjectId = subject.id;
+          ui.quizMode = 'setup';
+          ui.tab = 'quiz';
+          render();
+        });
+        container.querySelectorAll('[data-open-ch]').forEach((row) => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            ui.selectedChapterId = row.dataset.openCh;
+            ui.chapterHubTab = 'notes';
+            render();
+          });
+        });
+        container.querySelectorAll('[data-edit-ch]').forEach((btn) => {
+          btn.addEventListener('click', () => openChapterModal(subject.id, getChapter(btn.dataset.editCh)));
+        });
+        container.querySelectorAll('[data-del-ch]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const c = getChapter(btn.dataset.delCh);
+            confirmDeleteModal('Delete Chapter?', `Delete '${c.name}' and all its notes and flashcards?`, () => {
+              deleteChapter(c.id);
+              showToast('Chapter deleted.');
+            });
+          });
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // CHAPTER HUB (Notes | Flashcards | Quiz | AI Tutor)
+      // ---------------------------------------------------------------
+      function renderChapterHub(container, chapterId) {
+        const ch = getChapter(chapterId);
+        if (!ch) { ui.selectedChapterId = null; return render(); }
+        const sub = getSubject(ch.subjectId);
+
+        const tabs = [
+          { id: 'notes', label: 'Notes', icon: 'file-text' },
+          { id: 'flashcards', label: 'Flashcards', icon: 'layers' },
+          { id: 'quiz', label: 'Quiz', icon: 'help-circle' },
+          { id: 'tutor', label: 'AI Tutor', icon: 'sparkles' },
+        ];
+
+        container.innerHTML = `
+          <div class="flex items-center gap-2.5 mb-4">
+            <button id="hub-back" type="button" class="p-2 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+            <span class="w-2.5 h-8 rounded-full shrink-0" style="background:${esc(sub ? sub.color : '#4F46E5')}"></span>
+            <div class="min-w-0">
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${esc(sub ? sub.name : '')}</p>
+              <h2 class="text-xl font-bold truncate">${esc(ch.name)}</h2>
+            </div>
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto pb-2 mb-4 border-b border-slate-200 dark:border-slate-800">
+            ${tabs.map((t) => `
+              <button type="button" data-hub-tab="${t.id}" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition ${
+                ui.chapterHubTab === t.id
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+              }">
+                <i data-lucide="${t.icon}" class="w-4 h-4"></i><span>${t.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div id="hub-body"></div>
+        `;
+
+        container.querySelector('#hub-back').addEventListener('click', () => {
+          ui.selectedChapterId = null;
+          render();
+        });
+        container.querySelectorAll('[data-hub-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.chapterHubTab = btn.dataset.hubTab;
+            if (ui.chapterHubTab === 'quiz') ui.quizMode = 'setup';
+            render();
+          });
+        });
+
+        const body = container.querySelector('#hub-body');
+        if (ui.chapterHubTab === 'notes') renderNotesView(body, ch.id);
+        else if (ui.chapterHubTab === 'flashcards') renderFlashcardsView(body, ch.id);
+        else if (ui.chapterHubTab === 'quiz') renderQuizView(body, ch.id);
+        else renderTutorTab(body, ch, sub);
+      }
+
+      function renderTutorTab(container, chapter, subject) {
+        if (!ui.tutorChats[chapter.id]) {
+          ui.tutorChats[chapter.id] = [{
+            role: 'assistant',
+            text: `Hi! I'm your AI Study Tutor for **${subject ? subject.name + ' › ' : ''}${chapter.name}**. Ask me to explain concepts, solve practice steps, or review your uploaded notes, photos, and PDFs.`,
+          }];
+        }
+        const msgs = ui.tutorChats[chapter.id];
+
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col h-[62vh] min-h-[380px]">
+            <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span class="text-xs text-slate-500 dark:text-slate-400">Grounded in this chapter's saved notes, photos &amp; PDFs</span>
+              <button id="tutor-clear" type="button" class="text-xs font-medium text-slate-500 hover:text-rose-600">Clear Chat</button>
+            </div>
+            <div id="tutor-messages" class="flex-1 overflow-y-auto p-4 space-y-3">
+              ${msgs.map((m) => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+                  <div class="max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
+                    m.role === 'user'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                  }">
+                    ${m.role === 'user' ? esc(m.text) : renderMarkdown(m.text)}
+                  </div>
+                </div>
+              `).join('')}
+              ${ui.tutorBusy ? '<div class="text-xs text-indigo-600 dark:text-indigo-400 animate-pulse">Gemini is thinking...</div>' : ''}
+            </div>
+            <form id="tutor-form" class="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+              <input id="tutor-input" type="text" placeholder="Ask anything about ${esc(chapter.name)}..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" ${ui.tutorBusy ? 'disabled' : ''} />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50" ${ui.tutorBusy ? 'disabled' : ''}>Send</button>
+            </form>
+          </div>
+        `;
+
+        const box = container.querySelector('#tutor-messages');
+        box.scrollTop = box.scrollHeight;
+
+        container.querySelector('#tutor-clear').addEventListener('click', () => {
+          ui.tutorChats[chapter.id] = [{ role: 'assistant', text: `Chat cleared. What would you like to study in **${chapter.name}**?` }];
+          render();
+        });
+
+        container.querySelector('#tutor-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const input = container.querySelector('#tutor-input');
+          const text = input.value.trim();
+          if (!text || ui.tutorBusy) return;
+          msgs.push({ role: 'user', text });
+          ui.tutorBusy = true;
+          render();
+          try {
+            const materials = getStudyMaterials({ chapterIds: [chapter.id] });
+            const historyText = msgs.slice(-8, -1).map((m) => `${m.role === 'user' ? 'Student' : 'Tutor'}: ${m.text}`).join('\n');
+            const prompt = `You are a friendly AI Study Tutor for '${subject ? subject.name + ' > ' : ''}${chapter.name}'.\nGround your explanation in the student's notes and attached photos/PDFs when available.\n\nSaved Notes:\n${materials.notesText.slice(0, 8000) || '(No text notes yet)'}\n\nConversation:\n${historyText}\n\nStudent Question: ${text}`;
+            const reply = await callGemini(prompt, materials.attachments, false);
+            msgs.push({ role: 'assistant', text: reply });
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            ui.tutorBusy = false;
+            render();
+          }
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // VIEW 2: NOTES (Categorized Browser + Multimodal Editor + AI Tools)
+      // ---------------------------------------------------------------
+      function openNoteEditorModal(existing = null, fixedChapterId = null) {
+        if (!db.subjects.length) {
+          showToast('Create a Subject first in the Subjects tab.', true);
+          return;
+        }
+        const initCh = existing ? getChapter(existing.chapterId) : (fixedChapterId ? getChapter(fixedChapterId) : null);
+        let selSubId = initCh ? initCh.subjectId : (ui.notesFilterSubject !== 'all' ? ui.notesFilterSubject : db.subjects[0].id);
+        let selChId = initCh ? initCh.id : (getChaptersForSubject(selSubId)[0]?.id || '');
+        let attachments = existing ? JSON.parse(JSON.stringify(existing.attachments || [])) : [];
+
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-lg font-bold">${existing ? 'Edit Note' : 'Add Note'}</h3>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-5 space-y-3 overflow-y-auto">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Subject</label>
+                <select id="ne-sub" ${fixedChapterId && !existing ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                  ${db.subjects.map((s) => `<option value="${s.id}" ${s.id === selSubId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Chapter</label>
+                <select id="ne-ch" ${fixedChapterId && !existing ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"></select>
+              </div>
+            </div>
+            ${!fixedChapterId ? `
+              <div class="flex gap-2">
+                <input id="ne-new-ch" type="text" placeholder="Or type a new chapter name..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+                <button id="ne-add-ch-btn" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">+ Create Chapter</button>
+              </div>` : ''}
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Note Title</label>
+              <input id="ne-title" type="text" value="${esc(existing ? existing.title : '')}" placeholder="e.g., Newton's Laws Summary" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Note Content (Text / Markdown)</label>
+              <textarea id="ne-content" rows="6" placeholder="Type notes here, or attach photos/PDFs below and click AI Extract..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">${esc(existing ? existing.content : '')}</textarea>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                <i data-lucide="paperclip" class="w-4 h-4"></i><span>Attach Photos / PDFs</span>
+                <input id="ne-files" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" />
+              </label>
+              <button id="ne-ai-extract" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-xs font-semibold">
+                <i data-lucide="sparkles" class="w-4 h-4"></i><span>AI Extract from Photos/PDF</span>
+              </button>
+              <span id="ne-extract-status" class="text-xs text-indigo-600 hidden">Extracting with Gemini...</span>
+            </div>
+            <div id="ne-att-list" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="ne-save" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Note</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          const subSel = box.querySelector('#ne-sub');
+          const chSel = box.querySelector('#ne-ch');
+          const attList = box.querySelector('#ne-att-list');
+
+          function syncChapters(preferId) {
+            const chs = getChaptersForSubject(subSel.value);
+            chSel.innerHTML = chs.length
+              ? chs.map((c) => `<option value="${c.id}" ${c.id === preferId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')
+              : '<option value="">(No chapters yet — create one below)</option>';
+          }
+          syncChapters(selChId);
+          subSel.addEventListener('change', () => syncChapters(''));
+
+          const addChBtn = box.querySelector('#ne-add-ch-btn');
+          if (addChBtn) {
+            addChBtn.addEventListener('click', () => {
+              const inp = box.querySelector('#ne-new-ch');
+              const cname = inp.value.trim();
+              if (!cname) return;
+              const newCh = { id: uid(), subjectId: subSel.value, name: cname, createdAt: new Date().toISOString() };
+              db.chapters.push(newCh);
+              saveData();
+              inp.value = '';
+              syncChapters(newCh.id);
+              showToast(`Created chapter '${cname}'.`);
+            });
+          }
+
+          function drawAttachments() {
+            attList.innerHTML = attachments.map((a, idx) => `
+              <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">
+                <i data-lucide="${a.type === 'pdf' ? 'file-text' : 'image'}" class="w-3.5 h-3.5 text-indigo-500"></i>
+                <span class="max-w-[160px] truncate">${esc(a.name)}</span>
+                <button type="button" data-rm-att="${idx}" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+              </div>
+            `).join('');
+            refreshIcons();
+            attList.querySelectorAll('[data-rm-att]').forEach((b) => {
+              b.addEventListener('click', () => { attachments.splice(Number(b.dataset.rmAtt), 1); drawAttachments(); });
+            });
+          }
+          drawAttachments();
+
+          box.querySelector('#ne-files').addEventListener('change', async (e) => {
+            const added = await readUploadedFiles(e.target.files);
+            attachments.push(...added);
+            drawAttachments();
+            if (added.length) showToast(`Attached ${added.length} file(s).`);
+            e.target.value = '';
+          });
+
+          box.querySelector('#ne-ai-extract').addEventListener('click', async () => {
+            if (!attachments.length) return showToast('Attach a photo or PDF first.', true);
+            const statusEl = box.querySelector('#ne-extract-status');
+            statusEl.classList.remove('hidden');
+            try {
+              const prompt = 'Convert the attached photo(s) and/or PDF(s) into clean, well-structured Markdown study notes with headings, bullet points, bold key terms, and preserved formulas.';
+              const extracted = await callGemini(prompt, attachments, false);
+              const ta = box.querySelector('#ne-content');
+              ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${extracted}` : extracted;
+              showToast('Extracted notes with Gemini!');
+            } catch (err) {
+              showToast(err.message, true);
+            } finally {
+              statusEl.classList.add('hidden');
+            }
+          });
+
+          box.querySelector('#ne-save').addEventListener('click', () => {
+            const chapterId = chSel.value;
+            const title = box.querySelector('#ne-title').value.trim();
+            const content = box.querySelector('#ne-content').value.trim();
+            if (!chapterId) return showToast('Select or create a chapter first.', true);
+            if (!title) return showToast('Enter a note title.', true);
+            if (existing) {
+              existing.chapterId = chapterId;
+              existing.title = title;
+              existing.content = content;
+              existing.attachments = attachments;
+              existing.updatedAt = new Date().toISOString();
+              showToast('Note updated!');
+            } else {
+              db.notes.unshift({ id: uid(), chapterId, title, content, attachments, updatedAt: new Date().toISOString() });
+              showToast('Note saved!');
+            }
+            saveData();
+            closeModal();
+            render();
+          });
+        });
+      }
+
+      function openNoteReaderModal(note) {
+        const ch = getChapter(note.chapterId);
+        const sub = ch ? getSubject(ch.subjectId) : null;
+
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-indigo-600 dark:text-indigo-400">${esc(sub ? sub.name : '')} › ${esc(ch ? ch.name : '')}</p>
+              <h3 class="text-lg font-bold truncate">${esc(note.title)}</h3>
+            </div>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-5 space-y-4 overflow-y-auto">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-ai-note="summarize" class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-xs font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Summarize</button>
+              <button type="button" data-ai-note="explain" class="px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 text-xs font-semibold flex items-center gap-1"><i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>Explain Simply</button>
+              ${(note.attachments || []).length ? '<button type="button" data-ai-note="extract" class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 hover:bg-amber-100 text-xs font-semibold flex items-center gap-1"><i data-lucide="scan-text" class="w-3.5 h-3.5"></i>Extract from Attachments</button>' : ''}
+            </div>
+            <div id="nr-ai-box" class="hidden rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 p-4 space-y-2"></div>
+            <div>${renderMarkdown(note.content)}</div>
+            ${(note.attachments || []).length ? `
+              <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Attachments</p>
+                <div class="flex flex-wrap gap-3">
+                  ${note.attachments.map((a) => a.type === 'image' && a.dataUrl
+                    ? `<div class="w-40"><img src="${a.dataUrl}" alt="${esc(a.name)}" class="max-w-full h-28 object-cover rounded-xl border border-slate-200 dark:border-slate-700"/><p class="text-[11px] text-slate-500 truncate mt-1">${esc(a.name)}</p></div>`
+                    : `<div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium"><i data-lucide="file-text" class="w-4 h-4 text-rose-500"></i><span>${esc(a.name)}</span></div>`
+                  ).join('')}
+                </div>
+              </div>` : ''}
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" id="nr-edit" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Edit</button>
+            <button type="button" data-close class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Close</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          box.querySelector('#nr-edit').addEventListener('click', () => { closeModal(); openNoteEditorModal(note); });
+          const aiBox = box.querySelector('#nr-ai-box');
+          box.querySelectorAll('[data-ai-note]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const mode = btn.dataset.aiNote;
+              aiBox.classList.remove('hidden');
+              aiBox.innerHTML = '<p class="text-xs text-indigo-600 dark:text-indigo-400 animate-pulse">Gemini is analyzing your note...</p>';
+              try {
+                let prompt = '';
+                let heading = '';
+                if (mode === 'summarize') {
+                  heading = 'AI Summary';
+                  prompt = `Summarize this study note titled '${note.title}' into concise exam revision bullets, key definitions/formulas, and 2 quick exam tips.\n\n${note.content || '(See attachments)'}`;
+                } else if (mode === 'explain') {
+                  heading = 'Simple Explanation';
+                  prompt = `Explain the concepts in '${note.title}' in very simple beginner-friendly language with everyday analogies and examples.\n\n${note.content || '(See attachments)'}`;
+                } else {
+                  heading = 'Extracted Notes';
+                  prompt = 'Read the attached photos/PDFs and transcribe them into clean, well-structured Markdown study notes.';
+                }
+                const out = await callGemini(prompt, note.attachments || [], false);
+                aiBox.innerHTML = `
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-indigo-700 dark:text-indigo-300">${heading}</span>
+                    <button id="nr-append-btn" type="button" class="text-xs font-semibold text-indigo-600 hover:underline">+ Append to Note</button>
+                  </div>
+                  ${renderMarkdown(out)}
+                `;
+                aiBox.querySelector('#nr-append-btn').addEventListener('click', () => {
+                  note.content = `${note.content || ''}\n\n---\n### ${heading}\n${out}`.trim();
+                  note.updatedAt = new Date().toISOString();
+                  saveData();
+                  showToast('Appended to note!');
+                  closeModal();
+                  render();
+                });
+              } catch (err) {
+                aiBox.classList.add('hidden');
+                showToast(err.message, true);
+              }
+            });
+          });
+        });
+      }
+
+      function renderNotesView(container, fixedChapterId = null) {
+        let filtered = db.notes.slice();
+        if (fixedChapterId) {
+          filtered = filtered.filter((n) => n.chapterId === fixedChapterId);
+        } else {
+          if (ui.notesFilterSubject !== 'all') {
+            const chIds = new Set(getChaptersForSubject(ui.notesFilterSubject).map((c) => c.id));
+            filtered = filtered.filter((n) => chIds.has(n.chapterId));
+          }
+          if (ui.notesFilterChapter !== 'all') {
+            filtered = filtered.filter((n) => n.chapterId === ui.notesFilterChapter);
+          }
+        }
+        if (ui.notesSearch.trim()) {
+          const q = ui.notesSearch.trim().toLowerCase();
+          filtered = filtered.filter((n) => (n.title + ' ' + n.content).toLowerCase().includes(q));
+        }
+
+        const availableChapters = ui.notesFilterSubject === 'all'
+          ? db.chapters
+          : getChaptersForSubject(ui.notesFilterSubject);
+
+        const cardsHtml = filtered.length
+          ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${filtered.map((n) => {
+                const ch = getChapter(n.chapterId);
+                const sub = ch ? getSubject(ch.subjectId) : null;
+                const imgs = (n.attachments || []).filter((a) => a.type === 'image').length;
+                const pdfs = (n.attachments || []).filter((a) => a.type === 'pdf').length;
+                const snippet = (n.content || '').replace(/[#*_`]/g, '').slice(0, 140);
+                return `
+                  <div data-read-note="${n.id}" class="cursor-pointer bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 hover:border-indigo-400 transition flex flex-col gap-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="font-bold text-base leading-snug">${esc(n.title)}</h4>
+                      <div class="flex gap-1 shrink-0">
+                        <button type="button" data-edit-note="${n.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button type="button" data-del-note="${n.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                      <span class="px-2 py-0.5 rounded-md text-white font-medium" style="background:${esc(sub ? sub.color : '#4F46E5')}">${esc(sub ? sub.name : '')} › ${esc(ch ? ch.name : '')}</span>
+                      ${imgs ? `<span class="text-slate-500 flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i>${imgs} photo(s)</span>` : ''}
+                      ${pdfs ? `<span class="text-slate-500 flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i>${pdfs} PDF(s)</span>` : ''}
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">${esc(snippet || 'Attachment-only note — click to open or extract with AI.')}</p>
+                  </div>`;
+              }).join('')}
+            </div>`
+          : `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <i data-lucide="file-plus" class="w-10 h-10 mx-auto text-slate-400 mb-3"></i>
+              <h3 class="font-semibold">No notes found</h3>
+              <p class="text-sm text-slate-500 mt-1">Add text notes or upload photos and PDFs — Gemini can extract, summarize, and explain them.</p>
+            </div>`;
+
+        container.innerHTML = `
+          ${!fixedChapterId ? `
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-2xl font-bold">Notes</h2>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Categorized text, photo &amp; PDF notes with Gemini AI tools.</p>
+              </div>
+              <button id="btn-add-note" type="button" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+                <i data-lucide="plus" class="w-4 h-4"></i><span>Add Note</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-5">
+              <select id="notes-sub-filter" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+                <option value="all">All Subjects</option>
+                ${db.subjects.map((s) => `<option value="${s.id}" ${ui.notesFilterSubject === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+              </select>
+              <select id="notes-ch-filter" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+                <option value="all">All Chapters</option>
+                ${availableChapters.map((c) => `<option value="${c.id}" ${ui.notesFilterChapter === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+              </select>
+              <input id="notes-search" type="search" value="${esc(ui.notesSearch)}" placeholder="Search notes..." class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+            </div>
+          ` : `
+            <div class="flex flex-wrap gap-2 mb-4">
+              <input id="notes-search" type="search" value="${esc(ui.notesSearch)}" placeholder="Search chapter notes..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              <button id="btn-add-note" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+                <i data-lucide="plus" class="w-4 h-4"></i><span>Add Note</span>
+              </button>
+            </div>
+          `}
+          ${cardsHtml}
+        `;
+
+        container.querySelector('#btn-add-note').addEventListener('click', () => openNoteEditorModal(null, fixedChapterId));
+        const subF = container.querySelector('#notes-sub-filter');
+        if (subF) subF.addEventListener('change', () => { ui.notesFilterSubject = subF.value; ui.notesFilterChapter = 'all'; render(); });
+        const chF = container.querySelector('#notes-ch-filter');
+        if (chF) chF.addEventListener('change', () => { ui.notesFilterChapter = chF.value; render(); });
+        const searchIn = container.querySelector('#notes-search');
+        searchIn.addEventListener('input', () => { ui.notesSearch = searchIn.value; render(); });
+
+        container.querySelectorAll('[data-read-note]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            const note = db.notes.find((x) => x.id === card.dataset.readNote);
+            if (note) openNoteReaderModal(note);
+          });
+        });
+        container.querySelectorAll('[data-edit-note]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const note = db.notes.find((x) => x.id === btn.dataset.editNote);
+            if (note) openNoteEditorModal(note, fixedChapterId);
+          });
+        });
+        container.querySelectorAll('[data-del-note]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const note = db.notes.find((x) => x.id === btn.dataset.delNote);
+            confirmDeleteModal('Delete Note?', `Delete '${note.title}' permanently?`, () => {
+              db.notes = db.notes.filter((x) => x.id !== note.id);
+              saveData();
+              showToast('Note deleted.');
+              render();
+            });
+          });
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // VIEW 3: FLASHCARDS (Decks + Flip Study Mode + AI Generator)
+      // ---------------------------------------------------------------
+      function openCardEditorModal(existing = null, fixedChapterId = null) {
+        if (!db.subjects.length || !db.chapters.length) {
+          showToast('Create a Subject and Chapter first.', true);
+          return;
+        }
+        const initCh = existing ? getChapter(existing.chapterId) : (fixedChapterId ? getChapter(fixedChapterId) : db.chapters[0]);
+        let selSubId = initCh.subjectId;
+
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 class="text-lg font-bold">${existing ? 'Edit Flashcard' : 'Add Flashcard'}</h3>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-5 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <select id="fc-sub" ${existing || fixedChapterId ? 'disabled' : ''} class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                ${db.subjects.map((s) => `<option value="${s.id}" ${s.id === selSubId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+              </select>
+              <select id="fc-ch" ${existing || fixedChapterId ? 'disabled' : ''} class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Front (Question / Term)</label>
+              <textarea id="fc-front" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">${esc(existing ? existing.front : '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Back (Answer)</label>
+              <textarea id="fc-back" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">${esc(existing ? existing.back : '')}</textarea>
+            </div>
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="fc-save" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          const subSel = box.querySelector('#fc-sub');
+          const chSel = box.querySelector('#fc-ch');
+          function syncCh(prefer) {
+            const chs = getChaptersForSubject(subSel.value);
+            chSel.innerHTML = chs.map((c) => `<option value="${c.id}" ${c.id === prefer ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+          }
+          syncCh(initCh.id);
+          subSel.addEventListener('change', () => syncCh(''));
+          box.querySelector('#fc-save').addEventListener('click', () => {
+            const front = box.querySelector('#fc-front').value.trim();
+            const back = box.querySelector('#fc-back').value.trim();
+            if (!front || !back || !chSel.value) return showToast('Fill in both Front and Back.', true);
+            if (existing) {
+              existing.front = front;
+              existing.back = back;
+            } else {
+              db.flashcards.unshift({ id: uid(), chapterId: chSel.value, front, back, status: 'new' });
+            }
+            saveData();
+            closeModal();
+            showToast('Flashcard saved!');
+            render();
+          });
+        });
+      }
+
+      function openAiFlashcardsModal(fixedChapterId = null) {
+        if (!db.chapters.length) return showToast('Create a Subject and Chapter first.', true);
+        const initCh = fixedChapterId ? getChapter(fixedChapterId) : db.chapters[0];
+        let generated = [];
+
+        openModal(`
+          <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-indigo-600"></i><h3 class="text-lg font-bold">AI Flashcard Generator</h3></div>
+            <button type="button" data-close class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="p-5 space-y-3 overflow-y-auto">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <select id="aifc-ch" ${fixedChapterId ? 'disabled' : ''} class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                ${db.chapters.map((c) => {
+                  const s = getSubject(c.subjectId);
+                  return `<option value="${c.id}" ${c.id === initCh.id ? 'selected' : ''}>${esc(s ? s.name : '')} › ${esc(c.name)}</option>`;
+                }).join('')}
+              </select>
+              <select id="aifc-count" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                <option value="5">5 Cards</option>
+                <option value="8" selected>8 Cards</option>
+                <option value="12">12 Cards</option>
+              </select>
+            </div>
+            <button id="aifc-gen-btn" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Generate Flashcards from Chapter Notes</button>
+            <p id="aifc-status" class="text-xs text-indigo-600 hidden text-center animate-pulse">Generating flashcards with Gemini...</p>
+            <div id="aifc-preview" class="space-y-2.5"></div>
+          </div>
+          <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
+            <button type="button" data-close class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Cancel</button>
+            <button type="button" id="aifc-save-btn" class="hidden px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Save All to Deck</button>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModal));
+          const chSel = box.querySelector('#aifc-ch');
+          const preview = box.querySelector('#aifc-preview');
+          const saveBtn = box.querySelector('#aifc-save-btn');
+          const status = box.querySelector('#aifc-status');
+
+          box.querySelector('#aifc-gen-btn').addEventListener('click', async () => {
+            const cid = chSel.value;
+            const ch = getChapter(cid);
+            const sub = getSubject(ch.subjectId);
+            const count = Number(box.querySelector('#aifc-count').value || 8);
+            const materials = getStudyMaterials({ chapterIds: [cid] });
+            status.classList.remove('hidden');
+            preview.innerHTML = '';
+            saveBtn.classList.add('hidden');
+            try {
+              const prompt = `Create exactly ${count} high-quality study flashcards for '${sub ? sub.name + ' - ' : ''}${ch.name}'. Return ONLY a JSON object with this exact shape: {"cards": [{"front": "question", "back": "answer"}]}.\n\n${materials.notesText ? 'Base them on these notes:\n' + materials.notesText : 'No notes yet; cover core foundational concepts of this topic.'}`;
+              const data = await callGemini(prompt, materials.attachments, true);
+              generated = Array.isArray(data.cards) ? data.cards : [];
+              preview.innerHTML = generated.map((c, idx) => `
+                <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 space-y-1.5">
+                  <input data-gen-front="${idx}" value="${esc(c.front)}" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold" />
+                  <textarea data-gen-back="${idx}" rows="2" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">${esc(c.back)}</textarea>
+                </div>
+              `).join('');
+              if (generated.length) saveBtn.classList.remove('hidden');
+            } catch (err) {
+              showToast(err.message, true);
+            } finally {
+              status.classList.add('hidden');
+            }
+          });
+
+          saveBtn.addEventListener('click', () => {
+            const cid = chSel.value;
+            let saved = 0;
+            preview.querySelectorAll('[data-gen-front]').forEach((fEl) => {
+              const i = fEl.dataset.genFront;
+              const bEl = preview.querySelector(`[data-gen-back="${i}"]`);
+              if (fEl.value.trim() && bEl.value.trim()) {
+                db.flashcards.unshift({ id: uid(), chapterId: cid, front: fEl.value.trim(), back: bEl.value.trim(), status: 'new' });
+                saved++;
+              }
+            });
+            saveData();
+            closeModal();
+            showToast(`Saved ${saved} AI flashcards!`);
+            render();
+          });
+        });
+      }
+
+      function openStudyModeModal(chapterId) {
+        const ch = getChapter(chapterId);
+        const sub = ch ? getSubject(ch.subjectId) : null;
+        let deck = db.flashcards.filter((f) => f.chapterId === chapterId);
+        if (!deck.length) return showToast('No flashcards in this deck yet.', true);
+
+        let idx = 0;
+        let flipped = false;
+
+        openModal(`
+          <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs text-slate-500 truncate">${esc(sub ? sub.name : '')}</p>
+              <h3 class="text-base font-bold truncate">${esc(ch ? ch.name : 'Study Mode')}</h3>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="sm-shuffle" type="button" title="Shuffle" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="shuffle" class="w-4 h-4"></i></button>
+              <button type="button" data-close class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+          </div>
+          <div class="p-5 space-y-4">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span id="sm-counter"></span>
+              <span id="sm-status" class="capitalize font-semibold"></span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div id="sm-bar" class="h-full bg-indigo-600 transition-all"></div>
+            </div>
+            <div id="sm-card" class="cursor-pointer select-none min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-6 flex flex-col items-center justify-between text-center hover:border-indigo-400 transition">
+              <span id="sm-side" class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400"></span>
+              <p id="sm-text" class="text-base sm:text-lg font-medium my-4"></p>
+              <span class="text-xs text-slate-400">Click card to flip</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <button id="sm-review" type="button" class="py-2.5 rounded-xl border border-amber-500 text-amber-700 dark:text-amber-400 font-semibold text-sm hover:bg-amber-50 dark:hover:bg-amber-950/30">Review Again</button>
+              <button id="sm-gotit" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">Got It!</button>
+            </div>
+          </div>
+        `, (box) => {
+          box.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { closeModal(); render(); }));
+          function drawCard() {
+            const c = deck[idx];
+            box.querySelector('#sm-counter').textContent = `Card ${idx + 1} of ${deck.length}`;
+            box.querySelector('#sm-status').textContent = c.status;
+            box.querySelector('#sm-bar').style.width = `${((idx + 1) / deck.length) * 100}%`;
+            box.querySelector('#sm-side').textContent = flipped ? 'Answer (Back)' : 'Question (Front)';
+            box.querySelector('#sm-text').textContent = flipped ? c.back : c.front;
+          }
+          drawCard();
+          box.querySelector('#sm-card').addEventListener('click', () => { flipped = !flipped; drawCard(); });
+          box.querySelector('#sm-shuffle').addEventListener('click', () => {
+            deck = deck.slice().sort(() => Math.random() - 0.5);
+            idx = 0; flipped = false; drawCard();
+          });
+          function mark(status) {
+            deck[idx].status = status;
+            saveData();
+            if (idx < deck.length - 1) { idx++; flipped = false; drawCard(); }
+            else { closeModal(); showToast('Finished studying the deck!'); render(); }
+          }
+          box.querySelector('#sm-review').addEventListener('click', () => mark('review'));
+          box.querySelector('#sm-gotit').addEventListener('click', () => mark('mastered'));
+        });
+      }
+
+      function renderFlashcardsView(container, fixedChapterId = null) {
+        if (fixedChapterId) {
+          const cards = db.flashcards.filter((f) => f.chapterId === fixedChapterId);
+          const mastered = cards.filter((f) => f.status === 'mastered').length;
+          container.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div class="flex flex-wrap gap-2">
+                <button id="fc-study-btn" type="button" ${!cards.length ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-semibold flex items-center gap-1.5"><i data-lucide="play" class="w-4 h-4"></i>Study (${cards.length})</button>
+                <button id="fc-add-btn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">+ Add Card</button>
+                <button id="fc-ai-btn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-sm font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-4 h-4"></i>AI Generate</button>
+              </div>
+              <span class="text-xs font-semibold text-slate-500">${mastered}/${cards.length} mastered</span>
+            </div>
+            ${cards.length ? `<div class="space-y-2.5">${cards.map((c) => `
+              <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full ${c.status === 'mastered' ? 'bg-emerald-500' : c.status === 'review' ? 'bg-amber-500' : 'bg-slate-400'}"></span>
+                    <p class="font-semibold text-sm">${esc(c.front)}</p>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-4">${esc(c.back)}</p>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button type="button" data-edit-fc="${c.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-del-fc="${c.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              </div>`).join('')}</div>`
+              : `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">No flashcards in this chapter yet. Add one manually or click AI Generate.</div>`}
+          `;
+          container.querySelector('#fc-study-btn').addEventListener('click', () => openStudyModeModal(fixedChapterId));
+          container.querySelector('#fc-add-btn').addEventListener('click', () => openCardEditorModal(null, fixedChapterId));
+          container.querySelector('#fc-ai-btn').addEventListener('click', () => openAiFlashcardsModal(fixedChapterId));
+          container.querySelectorAll('[data-edit-fc]').forEach((b) => b.addEventListener('click', () => openCardEditorModal(db.flashcards.find((x) => x.id === b.dataset.editFc), fixedChapterId)));
+          container.querySelectorAll('[data-del-fc]').forEach((b) => b.addEventListener('click', () => {
+            db.flashcards = db.flashcards.filter((x) => x.id !== b.dataset.delFc);
+            saveData(); showToast('Card deleted.'); render();
+          }));
+          return;
+        }
+
+        const chapters = ui.flashcardsFilterSubject === 'all'
+          ? db.chapters
+          : getChaptersForSubject(ui.flashcardsFilterSubject);
+
+        container.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-2xl font-bold">Flashcards</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Study decks by Subject &amp; Chapter or generate new ones with Gemini.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="fc-add-btn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium">+ Add Card</button>
+              <button id="fc-ai-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-1.5"><i data-lucide="sparkles" class="w-4 h-4"></i>AI Generate</button>
+            </div>
+          </div>
+          <div class="mb-5">
+            <select id="fc-sub-filter" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+              <option value="all">All Subjects</option>
+              ${db.subjects.map((s) => `<option value="${s.id}" ${ui.flashcardsFilterSubject === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+            </select>
+          </div>
+          ${chapters.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${chapters.map((c) => {
+            const sub = getSubject(c.subjectId);
+            const cards = db.flashcards.filter((f) => f.chapterId === c.id);
+            const mastered = cards.filter((f) => f.status === 'mastered').length;
+            const pct = cards.length ? Math.round((mastered / cards.length) * 100) : 0;
+            return `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-3" style="border-left:5px solid ${esc(sub ? sub.color : '#4F46E5')}">
+                <div>
+                  <p class="text-xs text-slate-500">${esc(sub ? sub.name : '')}</p>
+                  <h4 class="font-bold text-base">${esc(c.name)}</h4>
+                </div>
+                <div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
+                  <p class="text-xs text-slate-500 mt-1">${mastered} / ${cards.length} mastered</p>
+                </div>
+                <div class="flex gap-2 mt-auto">
+                  <button type="button" data-study-deck="${c.id}" ${!cards.length ? 'disabled' : ''} class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold">Study</button>
+                  <button type="button" data-open-deck="${c.id}" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Manage</button>
+                </div>
+              </div>`;
+          }).join('')}</div>`
+          : `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-sm text-slate-500">Create subjects and chapters first to build flashcard decks.</div>`}
+        `;
+
+        container.querySelector('#fc-add-btn').addEventListener('click', () => openCardEditorModal());
+        container.querySelector('#fc-ai-btn').addEventListener('click', () => openAiFlashcardsModal());
+        const fSub = container.querySelector('#fc-sub-filter');
+        fSub.addEventListener('change', () => { ui.flashcardsFilterSubject = fSub.value; render(); });
+        container.querySelectorAll('[data-study-deck]').forEach((b) => b.addEventListener('click', () => openStudyModeModal(b.dataset.studyDeck)));
+        container.querySelectorAll('[data-open-deck]').forEach((b) => b.addEventListener('click', () => {
+          const ch = getChapter(b.dataset.openDeck);
+          if (ch) {
+            ui.tab = 'subjects';
+            ui.selectedSubjectId = ch.subjectId;
+            ui.selectedChapterId = ch.id;
+            ui.chapterHubTab = 'flashcards';
+            render();
+          }
+        }));
+      }
+
+      // ---------------------------------------------------------------
+      // VIEW 4: QUIZ (Setup, Interactive Runner, Gemini Grading, History)
+      // ---------------------------------------------------------------
+      function renderQuizView(container, fixedChapterId = null) {
+        if (ui.quizMode === 'taking') return renderQuizTaking(container);
+        if (ui.quizMode === 'results') return renderQuizResults(container);
+        if (ui.quizMode === 'history') return renderQuizHistory(container);
+
+        const cfg = ui.quizConfig;
+        if (!cfg.subjectId && db.subjects.length) cfg.subjectId = db.subjects[0].id;
+        const chsForSub = cfg.subjectId ? getChaptersForSubject(cfg.subjectId) : [];
+
+        container.innerHTML = `
+          ${!fixedChapterId ? `
+            <div class="mb-5">
+              <h2 class="text-2xl font-bold">AI Quiz</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Practice with MCQ, Essay, Explanation, or Mixed questions graded by Gemini.</p>
+            </div>` : ''}
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            ${!fixedChapterId ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 mb-1">Quiz Scope</label>
+                  <select id="qz-scope" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                    <option value="all" ${cfg.scope === 'all' ? 'selected' : ''}>All Subjects (Mixed Revision)</option>
+                    <option value="subject" ${cfg.scope === 'subject' ? 'selected' : ''}>Specific Subject</option>
+                    <option value="chapters" ${cfg.scope === 'chapters' ? 'selected' : ''}>Specific Chapter(s)</option>
+                  </select>
+                </div>
+                <div class="${cfg.scope === 'all' ? 'hidden' : ''}">
+                  <label class="block text-xs font-semibold text-slate-500 mb-1">Select Subject</label>
+                  <select id="qz-sub" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                    ${db.subjects.map((s) => `<option value="${s.id}" ${cfg.subjectId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              ${cfg.scope === 'chapters' ? `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1.5">
+                  <p class="text-xs font-semibold text-slate-500">Select Chapters:</p>
+                  ${chsForSub.length ? chsForSub.map((c) => `
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="checkbox" data-qz-ch="${c.id}" ${cfg.chapterIds.includes(c.id) ? 'checked' : ''} class="rounded text-indigo-600" />
+                      <span>${esc(c.name)}</span>
+                    </label>
+                  `).join('') : '<p class="text-xs text-slate-400">No chapters in this subject yet.</p>'}
+                </div>` : ''}
+            ` : `<p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">Scope: ${esc(getChapter(fixedChapterId)?.name || 'Chapter')}</p>`}
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Question Type</label>
+                <select id="qz-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                  <option value="mcq" ${cfg.qtype === 'mcq' ? 'selected' : ''}>MCQ (Multiple Choice)</option>
+                  <option value="explanation" ${cfg.qtype === 'explanation' ? 'selected' : ''}>Explanation / Short Answer</option>
+                  <option value="essay" ${cfg.qtype === 'essay' ? 'selected' : ''}>Essay</option>
+                  <option value="mixed" ${cfg.qtype === 'mixed' ? 'selected' : ''}>Mixed (MCQ + Written)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Questions</label>
+                <select id="qz-count" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                  ${[3, 5, 10].map((n) => `<option value="${n}" ${cfg.count === n ? 'selected' : ''}>${n} Questions</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Difficulty</label>
+                <select id="qz-diff" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+                  ${['Easy', 'Medium', 'Hard'].map((d) => `<option value="${d}" ${cfg.difficulty === d ? 'selected' : ''}>${d}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button id="qz-start" type="button" ${ui.quizBusy ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5">
+                <i data-lucide="play" class="w-4 h-4"></i><span>${ui.quizBusy ? 'Generating Quiz...' : 'Start AI Quiz'}</span>
+              </button>
+              <button id="qz-history" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5">
+                <i data-lucide="history" class="w-4 h-4"></i><span>Quiz History (${db.quizAttempts.length})</span>
+              </button>
+            </div>
+          </div>
+        `;
+
+        const scopeEl = container.querySelector('#qz-scope');
+        if (scopeEl) scopeEl.addEventListener('change', () => { cfg.scope = scopeEl.value; cfg.chapterIds = []; render(); });
+        const subEl = container.querySelector('#qz-sub');
+        if (subEl) subEl.addEventListener('change', () => { cfg.subjectId = subEl.value; cfg.chapterIds = []; render(); });
+        container.querySelectorAll('[data-qz-ch]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const id = cb.dataset.qzCh;
+            if (cb.checked) { if (!cfg.chapterIds.includes(id)) cfg.chapterIds.push(id); }
+            else cfg.chapterIds = cfg.chapterIds.filter((x) => x !== id);
+          });
+        });
+        container.querySelector('#qz-type').addEventListener('change', (e) => { cfg.qtype = e.target.value; });
+        container.querySelector('#qz-count').addEventListener('change', (e) => { cfg.count = Number(e.target.value); });
+        container.querySelector('#qz-diff').addEventListener('change', (e) => { cfg.difficulty = e.target.value; });
+        container.querySelector('#qz-history').addEventListener('click', () => { ui.quizMode = 'history'; render(); });
+
+        container.querySelector('#qz-start').addEventListener('click', async () => {
+          let materials;
+          let scopeLabel;
+          if (fixedChapterId) {
+            const ch = getChapter(fixedChapterId);
+            const sub = ch ? getSubject(ch.subjectId) : null;
+            scopeLabel = `${sub ? sub.name + ' › ' : ''}${ch ? ch.name : 'Chapter'}`;
+            materials = getStudyMaterials({ chapterIds: [fixedChapterId] });
+          } else if (cfg.scope === 'all') {
+            scopeLabel = 'All Subjects';
+            materials = getStudyMaterials();
+          } else if (cfg.scope === 'subject') {
+            if (!cfg.subjectId) return showToast('Select a subject first.', true);
+            scopeLabel = getSubject(cfg.subjectId)?.name || 'Subject';
+            materials = getStudyMaterials({ subjectId: cfg.subjectId });
+          } else {
+            if (!cfg.chapterIds.length) return showToast('Check at least one chapter.', true);
+            const names = cfg.chapterIds.map((id) => getChapter(id)?.name).filter(Boolean);
+            scopeLabel = names.join(', ');
+            materials = getStudyMaterials({ chapterIds: cfg.chapterIds });
+          }
+
+          ui.quizBusy = true;
+          render();
+          try {
+            const prompt = `Generate a ${cfg.difficulty}-difficulty study quiz with exactly ${cfg.count} questions of type '${cfg.qtype}' for scope '${scopeLabel}'.
+Return ONLY JSON with this exact shape:
+{"questions": [{"question_type": "mcq|essay|explanation", "question": "...", "options": ["A", "B", "C", "D"], "correct_option_index": 0, "correct_answer_guide": "...", "explanation": "..."}]}
+For 'essay' or 'explanation', set options to [] and correct_option_index to null.
+${materials.notesText ? 'Base questions primarily on these notes:\n' + materials.notesText.slice(0, 8000) : 'No notes yet; cover core topics of ' + scopeLabel}`;
+            const data = await callGemini(prompt, materials.attachments, true);
+            ui.quizQuestions = Array.isArray(data.questions) ? data.questions : [];
+            if (!ui.quizQuestions.length) throw new Error('No questions returned. Try again.');
+            ui.quizAnswers = {};
+            ui.quizScopeLabel = scopeLabel;
+            ui.quizNotesContext = materials.notesText;
+            ui.quizMode = 'taking';
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            ui.quizBusy = false;
+            render();
+          }
+        });
+      }
+
+      function renderQuizTaking(container) {
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h3 class="text-lg font-bold">Quiz: ${esc(ui.quizScopeLabel)} (${ui.quizQuestions.length} Qs)</h3>
+            <button id="qz-cancel" type="button" class="text-sm font-medium text-slate-500 hover:text-rose-600">Cancel</button>
+          </div>
+          <div class="space-y-4">
+            ${ui.quizQuestions.map((q, idx) => `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-500">Question ${idx + 1}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold uppercase">${esc(q.question_type)}</span>
+                </div>
+                <p class="font-medium text-sm sm:text-base">${esc(q.question)}</p>
+                ${q.question_type === 'mcq'
+                  ? `<div class="space-y-2">${(q.options || []).map((opt, oi) => `
+                      <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-sm">
+                        <input type="radio" name="q_${idx}" value="${oi}" ${String(ui.quizAnswers[idx]) === String(oi) ? 'checked' : ''} data-mcq-q="${idx}" />
+                        <span>${esc(opt)}</span>
+                      </label>`).join('')}</div>`
+                  : `<textarea data-txt-q="${idx}" rows="${q.question_type === 'essay' ? 5 : 3}" placeholder="Write your answer here — Gemini will grade it..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">${esc(ui.quizAnswers[idx] || '')}</textarea>`}
+              </div>
+            `).join('')}
+          </div>
+          <div class="mt-5">
+            <button id="qz-submit" type="button" ${ui.quizBusy ? 'disabled' : ''} class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-sm">
+              ${ui.quizBusy ? 'Grading with Gemini...' : 'Submit & Grade Quiz'}
+            </button>
+          </div>
+        `;
+
+        container.querySelector('#qz-cancel').addEventListener('click', () => { ui.quizMode = 'setup'; render(); });
+        container.querySelectorAll('[data-mcq-q]').forEach((r) => {
+          r.addEventListener('change', () => { ui.quizAnswers[Number(r.dataset.mcqQ)] = Number(r.value); });
+        });
+        container.querySelectorAll('[data-txt-q]').forEach((t) => {
+          t.addEventListener('input', () => { ui.quizAnswers[Number(t.dataset.txtQ)] = t.value; });
+        });
+
+        container.querySelector('#qz-submit').addEventListener('click', async () => {
+          ui.quizBusy = true;
+          render();
+          try {
+            const graded = [];
+            let total = 0;
+            let maxTotal = 0;
+            for (let i = 0; i < ui.quizQuestions.length; i++) {
+              const q = ui.quizQuestions[i];
+              const ans = ui.quizAnswers[i];
+              if (q.question_type === 'mcq') {
+                const isRight = Number(ans) === Number(q.correct_option_index);
+                const sc = isRight ? 1 : 0;
+                total += sc; maxTotal += 1;
+                graded.push({ ...q, selectedIndex: ans ?? -1, score: sc, maxScore: 1 });
+              } else {
+                const maxSc = q.question_type === 'essay' ? 10 : 5;
+                const userText = String(ans || '').trim();
+                if (!userText) {
+                  maxTotal += maxSc;
+                  graded.push({
+                    ...q, userAnswer: '', score: 0, maxScore: maxSc,
+                    covered: [], missed: ['No answer submitted.'],
+                    feedback: 'Write even a few key points next time to get targeted feedback.',
+                    modelAnswer: q.correct_answer_guide || q.explanation || '',
+                  });
+                } else {
+                  const gPrompt = `Grade this student's ${q.question_type} answer out of ${maxSc}.
+Question: ${q.question}
+Expected Guide: ${q.correct_answer_guide}
+Student Answer: ${userText}
+Return ONLY JSON: {"score": 0, "covered": ["..."], "missed": ["..."], "feedback": "...", "model_answer": "..."}`;
+                  const res = await callGemini(gPrompt, [], true);
+                  const sc = Math.max(0, Math.min(maxSc, Number(res.score || 0)));
+                  total += sc; maxTotal += maxSc;
+                  graded.push({
+                    ...q, userAnswer: userText, score: sc, maxScore: maxSc,
+                    covered: res.covered || [], missed: res.missed || [],
+                    feedback: res.feedback || '', modelAnswer: res.model_answer || q.correct_answer_guide || '',
+                  });
+                }
+              }
+            }
+            ui.quizResults = graded;
+            ui.quizScore = total;
+            ui.quizMaxScore = maxTotal;
+            db.quizAttempts.unshift({
+              id: uid(),
+              scope: ui.quizScopeLabel,
+              qtype: ui.quizConfig.qtype,
+              score: total,
+              total: maxTotal,
+              createdAt: new Date().toLocaleString(),
+              details: graded,
+            });
+            saveData();
+            ui.quizMode = 'results';
+          } catch (err) {
+            showToast(err.message, true);
+          } finally {
+            ui.quizBusy = false;
+            render();
+          }
+        });
+      }
+
+      function renderQuizResults(container) {
+        const pct = ui.quizMaxScore ? Math.round((ui.quizScore / ui.quizMaxScore) * 100) : 0;
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-xl font-bold">Quiz Complete!</h3>
+              <p class="text-sm text-slate-500">${esc(ui.quizScopeLabel)}</p>
+              <p class="text-lg font-bold mt-1 ${pct >= 70 ? 'text-emerald-600' : 'text-amber-600'}">Score: ${ui.quizScore} / ${ui.quizMaxScore} (${pct}%)</p>
+            </div>
+            <button id="qz-new" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">New Quiz</button>
+          </div>
+          <div class="space-y-3">
+            ${ui.quizResults.map((r, i) => r.question_type === 'mcq' ? `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1.5" style="border-left:5px solid ${r.score ? '#10B981' : '#E11D48'}">
+                <p class="font-bold text-sm">Q${i + 1} (MCQ): ${esc(r.question)}</p>
+                <p class="text-xs ${r.score ? 'text-emerald-600' : 'text-rose-600'}">Your answer: ${esc(r.options?.[r.selectedIndex] ?? '(None)')}</p>
+                ${!r.score ? `<p class="text-xs font-semibold">Correct answer: ${esc(r.options?.[r.correct_option_index] ?? '')}</p>` : ''}
+                <p class="text-xs text-slate-600 dark:text-slate-300">Explanation: ${esc(r.explanation || '')}</p>
+              </div>` : `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2" style="border-left:5px solid #4F46E5">
+                <div class="flex justify-between gap-2"><p class="font-bold text-sm">Q${i + 1} (${esc(r.question_type)}): ${esc(r.question)}</p><span class="px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-bold shrink-0">${r.score}/${r.maxScore}</span></div>
+                <p class="text-xs italic text-slate-500">Your answer: ${esc(r.userAnswer || '(Blank)')}</p>
+                <p class="text-xs">${esc(r.feedback)}</p>
+                ${r.covered?.length ? `<p class="text-xs text-emerald-600">Covered: ${esc(r.covered.join('; '))}</p>` : ''}
+                ${r.missed?.length ? `<p class="text-xs text-amber-600">Missed: ${esc(r.missed.join('; '))}</p>` : ''}
+                <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs"><strong>Model Answer:</strong> ${esc(r.modelAnswer)}</div>
+              </div>`).join('')}
+          </div>
+        `;
+        container.querySelector('#qz-new').addEventListener('click', () => { ui.quizMode = 'setup'; render(); });
+      }
+
+      function renderQuizHistory(container) {
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h3 class="text-xl font-bold">Quiz History</h3>
+            <button id="qz-back-setup" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium">Back to Setup</button>
+          </div>
+          ${db.quizAttempts.length ? `<div class="space-y-2.5">${db.quizAttempts.map((a) => {
+            const pct = a.total ? Math.round((a.score / a.total) * 100) : 0;
+            return `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${pct >= 70 ? 'bg-emerald-600' : 'bg-amber-600'}">${pct}%</div>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-sm truncate">${esc(a.scope)}</p>
+                    <p class="text-xs text-slate-500">${esc(a.qtype.toUpperCase())} • ${a.score}/${a.total} • ${esc(a.createdAt)}</p>
+                  </div>
+                </div>
+                <button type="button" data-del-att="${a.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>`;
+          }).join('')}</div>`
+          : `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-sm text-slate-500">No quiz attempts saved yet.</div>`}
+        `;
+        container.querySelector('#qz-back-setup').addEventListener('click', () => { ui.quizMode = 'setup'; render(); });
+        container.querySelectorAll('[data-del-att]').forEach((b) => {
+          b.addEventListener('click', () => {
+            db.quizAttempts = db.quizAttempts.filter((x) => x.id !== b.dataset.delAtt);
+            saveData(); render();
+          });
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // Master Render & Navigation Wiring
+      // ---------------------------------------------------------------
+      function render() {
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const active = btn.dataset.nav === ui.tab;
+          btn.className = `nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left ${
+            active
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`;
+        });
+        document.querySelectorAll('.nav-btn-mobile').forEach((btn) => {
+          const active = btn.dataset.nav === ui.tab;
+          btn.className = `nav-btn-mobile flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+            active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+          }`;
+        });
+
+        const main = document.getElementById('main-content');
+        if (ui.tab === 'subjects') renderSubjectsTab(main);
+        else if (ui.tab === 'notes') renderNotesView(main, null);
+        else if (ui.tab === 'flashcards') renderFlashcardsView(main, null);
+        else renderQuizView(main, null);
+
+        refreshIcons();
+      }
+
+      document.querySelectorAll('[data-nav]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.tab = btn.dataset.nav;
+          if (ui.tab === 'subjects') ui.selectedChapterId = null;
+          if (ui.tab === 'notes') { ui.notesFilterSubject = 'all'; ui.notesFilterChapter = 'all'; }
+          if (ui.tab === 'flashcards') ui.flashcardsFilterSubject = 'all';
+          if (ui.tab === 'quiz') ui.quizMode = 'setup';
+          render();
+        });
+      });
+
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+        saveSettings();
+        applyTheme();
+      });
+
+      document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
+
+      document.getElementById('btn-export-backup').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'ai_study_assistant_backup.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('Backup downloaded!');
+      });
+
+      document.getElementById('input-import-backup').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!Array.isArray(parsed.subjects)) throw new Error('Invalid backup file.');
+            db = parsed;
+            saveData();
+            showToast('Backup restored!');
+            render();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      applyTheme();
+      updateHeaderStatus();
+      render();
+    })();
+  </script>
+</body>
+</html>
